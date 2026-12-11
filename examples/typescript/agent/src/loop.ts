@@ -24,6 +24,11 @@ import {
   type RevisedObservation,
   reuseBatchObservation,
 } from "./observation.js";
+import {
+  type PaperSurface,
+  paperInstructions,
+  paperSurfaceSchema,
+} from "./paper.js";
 import { isProviderError } from "./providers/errors.js";
 import { startConversation } from "./providers/index.js";
 import {
@@ -44,6 +49,7 @@ import { KIND_ATTRIBUTE, markSpanError, withServerTrace } from "./tracing.js";
 import { estimateModelCost, RunUsage, type UsageSnapshot } from "./usage.js";
 
 export interface LoopConfig {
+  paperSurface?: PaperSurface;
   arm?: string;
   arms?: readonly string[];
   task: string;
@@ -312,6 +318,15 @@ async function runLoop(
   options: DriveOptions,
 ): Promise<LoopEnding> {
   const { connection, robot } = environment;
+  const paper = config.paperSurface
+    ? paperSurfaceSchema.parse(config.paperSurface)
+    : undefined;
+  if (paper && (config.arms.length !== 1 || config.arm !== paper.arm))
+    throw new Error("Paper drawing requires only the calibrated arm.");
+  if (paper && (await connection.state()).robot !== paper.robot)
+    throw new Error(
+      "The paper calibration belongs to a different robot. Recapture the corners.",
+    );
   reportEvent(connection, {
     type: "run_started",
     task: config.task,
@@ -336,10 +351,11 @@ async function runLoop(
   const settings: ConversationSettings = {
     tracerProvider: environment.tracerProvider,
     model: config.model,
-    systemPrompt: systemPrompt(
-      JSON.stringify(await robot.context()),
-      config.maxModelTurns,
-    ),
+    systemPrompt:
+      systemPrompt(
+        JSON.stringify(await robot.context()),
+        config.maxModelTurns,
+      ) + (paper ? paperInstructions(paper) : ""),
     tools: [
       ...robot.tools.map((tool) => ({
         name: tool.name,

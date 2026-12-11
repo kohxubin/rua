@@ -73,6 +73,13 @@ export class RunManager {
   start(request: ParsedRunRequest, browserApiKey?: string): Run {
     if (this.activeRun() !== null)
       throw new RunConflictError("A run is already active");
+    if (
+      request.paperSurface &&
+      (request.paperSurface.arm !== request.arm || request.arms)
+    )
+      throw new RunSettingsError(
+        "Paper drawing requires only the calibrated arm.",
+      );
     const { promptImages, ...historyRequest } = request;
     const settings = resolveSettings(request.settings);
     const { provider, model, reasoningEffort, inferenceMode } = settings;
@@ -204,6 +211,9 @@ export class RunManager {
           arm: request.arm,
           ...(request.arms ? { arms: request.arms } : {}),
           task: request.task,
+          ...(request.paperSurface
+            ? { paperSurface: request.paperSurface }
+            : {}),
           ...(request.promptImages?.length
             ? {
                 referenceImagesJpeg: request.promptImages.map(

@@ -1,6 +1,7 @@
 // CONSTRAINT: Run API timestamps are Unix milliseconds.
 
 import { z } from "zod";
+import { paperSurfaceSchema } from "../../agent/src/paper.js";
 import {
   INFERENCE_MODES,
   PROVIDERS,
@@ -32,6 +33,7 @@ export const motionLimitsSchema = z.object({
 export type MotionLimits = z.output<typeof motionLimitsSchema>;
 
 export const runRequestSchema = z.object({
+  paperSurface: paperSurfaceSchema.optional(),
   motionLimits: motionLimitsSchema.optional(),
   arm: z.string().min(1),
   arms: z

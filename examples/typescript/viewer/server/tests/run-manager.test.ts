@@ -23,6 +23,16 @@ const request = runRequestSchema.parse({
   task: "stack",
   settings: { provider: "openai", model: "gpt-6.2-astra" },
 });
+const paperSurface = {
+  arm: "follower",
+  robot: null,
+  corners: [
+    [0.1, 0, 0],
+    [0.3, 0, 0],
+    [0.3, 0.2, 0],
+    [0.1, 0.2, 0],
+  ],
+};
 let server: ScriptedServer;
 let time: number;
 
@@ -125,6 +135,41 @@ test("attached references reach the model and the live summary keeps their filen
     attachmentFilenames: imageNames,
   });
   expect(JSON.stringify(ended)).not.toContain(jpegBase64);
+});
+
+test("paper corners reach the agent without added drawing instructions", async () => {
+  const runs = manager({
+    openConversation: (_observation, settings) => {
+      expect(settings.systemPrompt).toContain(
+        JSON.stringify(paperSurface.corners),
+      );
+      expect(settings.systemPrompt).not.toContain("lift_mm");
+      expect(settings.tools.map((tool) => tool.name)).not.toContain(
+        "paper_point",
+      );
+      return new ScriptedConversation([
+        turn(["finish", { outcome: "succeeded", reason: "done" }]),
+      ]);
+    },
+  });
+  const started = runs.start(
+    runRequestSchema.parse({ ...request, paperSurface }),
+  );
+  const ended = await untilEnded(runs, started.id);
+  expect(ended.phase).toMatchObject({
+    state: "ended",
+    outcome: { kind: "completed" },
+  });
+});
+
+test("paper mode rejects a different arm before creating a run", () => {
+  const runs = manager();
+  expect(() =>
+    runs.start(
+      runRequestSchema.parse({ ...request, paperSurface, arm: "other" }),
+    ),
+  ).toThrow("calibrated arm");
+  expect(runs.current()).toBeNull();
 });
 
 test("completed output is available in the live session and the server captures the outcome", async () => {

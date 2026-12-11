@@ -293,6 +293,44 @@ test("a custom model is saved, restored on reload, and submitted by ID", async (
   );
 });
 
+test("a selected paper surface is included with the agent task", async () => {
+  const corners = [
+    [0.1, 0, 0.02],
+    [0.3, 0, 0.02],
+    [0.3, 0.2, 0.02],
+    [0.1, 0.2, 0.02],
+  ];
+  localStorage.setItem(
+    `rua.paper:v1:${location.host}:unknown:follower`,
+    JSON.stringify({
+      points: corners.map((position) => ({
+        position,
+        quaternion: [0, 0, 0, 1],
+      })),
+      offset: ["0", "0", "0"],
+    }),
+  );
+  const requests: RunRequest[] = [];
+  await mountAgentControl(requests);
+  await enterText(
+    requireControl<HTMLTextAreaElement>("textarea"),
+    "Draw a circle",
+  );
+  await selectOption(providerSelect(), "OpenAI");
+  await selectOption(modelSelect(), "GPT-6 Sol");
+  const paperToggle = Array.from(
+    view.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+  ).find((input) =>
+    input.parentElement?.textContent?.includes("Use this paper"),
+  );
+  expect(paperToggle).toBeDefined();
+  expect(paperToggle?.checked).toBe(false);
+  await act(async () => paperToggle?.click());
+  await act(async () => startButton().click());
+  expect(requests[0]?.paperSurface?.corners).toEqual(corners);
+  expect(requests[0]?.task).toBe("Draw a circle");
+});
+
 test("providers appear with a configured key and switching requires a new model", async () => {
   const requests: RunRequest[] = [];
   await mountAgentControl(requests);

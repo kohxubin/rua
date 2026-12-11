@@ -18,6 +18,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select.js";
 import { Tooltip } from "@/components/ui/tooltip.js";
+import type { PaperSurface } from "../../../../agent/src/paper.js";
 import {
   DEFAULT_INFERENCE_MODE,
   DEFAULT_REASONING_EFFORT,
@@ -41,6 +42,7 @@ import {
 } from "../../run-logic.js";
 import type { TraceSpan } from "../../span-time.js";
 import type { AgentModelSelection } from "../settings/preferences.js";
+import { PaperCalibration } from "./paper-calibration.js";
 import {
   JPEG_DATA_URL_PREFIX,
   PROMPT_IMAGE_TYPES,
@@ -102,6 +104,7 @@ export function AgentControl({
   const [preparingImages, setPreparingImages] = useState(0);
   const preparingPromptImage = preparingImages > 0;
   const [promptImageError, setPromptImageError] = useState("");
+  const [paperSurface, setPaperSurface] = useState<PaperSurface>();
   const [preferredInferenceMode, setPreferredInferenceMode] = useState(
     DEFAULT_INFERENCE_MODE,
   );
@@ -193,6 +196,9 @@ export function AgentControl({
   }
   const noProviders = providers !== null && usableProviders.length === 0;
   const startBlocker =
+    (paperSurface && (runArms.length !== 1 || runArms[0] !== paperSurface.arm)
+      ? "Select only the calibrated arm to use the paper surface."
+      : "") ||
     unavailable ||
     (noProviders ? "Add a model API key to send a task." : "") ||
     (preparingPromptImage ? "Preparing image…" : "");
@@ -290,9 +296,12 @@ export function AgentControl({
             ]
           : [];
       });
-      const request = promptImages.length
+      const imageRequest = promptImages.length
         ? { ...submission.request, promptImages }
         : submission.request;
+      const request = paperSurface
+        ? { ...imageRequest, paperSurface }
+        : imageRequest;
       const requestSize = new TextEncoder().encode(
         JSON.stringify(request),
       ).byteLength;
@@ -397,6 +406,13 @@ export function AgentControl({
             <label className="sr-only" htmlFor="agent-task">
               Task
             </label>
+            <PaperCalibration
+              key={`${serverState?.robot}:${armName}`}
+              state={serverState}
+              armName={armName}
+              locked={settingsLocked}
+              onChange={setPaperSurface}
+            />
             <div className="grid gap-2 rounded-xl border border-border bg-background p-2 focus-within:ring-2 focus-within:ring-ring/50">
               <ComposerPrimitive.Input
                 id="agent-task"

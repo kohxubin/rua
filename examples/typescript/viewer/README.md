@@ -116,6 +116,37 @@ Credential-command mode requires host networking in Docker because the
 viewer listens on the container's loopback interface. For Docker Desktop,
 use the native viewer for this credential-command setup.
 
+## Calibrate paper for drawing
+
+In **Agent** control mode, expand **Paper drawing**. Keep the robot base,
+paper and pen fixed throughout calibration and drawing. Capture only while
+the arm is stationary; use the existing arm controls to position it.
+
+1. Position the gripper at the first corner with the mounted marker touching
+   the paper and select **Capture corner 1**. Only its XYZ position is recorded.
+2. Capture the other three gripper positions around the paper, without crossing
+   edges. Corners 1–2 set the drawing's horizontal direction. Capturing reads
+   live feedback and never moves the arm.
+3. Check the displayed coordinates and size, then select **Use this paper
+   surface for the next task**. Select only the calibrated arm for the run.
+4. Enter a task such as “Draw a small square in the centre of the paper”.
+
+The four coordinates define the gripper's drawing plane above the paper.
+The mounted marker is already in contact at these gripper positions. The
+agent interpolates the captured gripper coordinates directly. Calibration
+stores no gripper orientation. Drawing always points the gripper straight down;
+rotation around that downward axis can vary with position.
+
+The viewer rejects repeated corners, crossed edges and samples more than
+2 mm out of plane. Captures require recent feedback while the arm is holding
+or disabled. Points are saved in this browser for the robot and
+arm; using the surface requires selection again after reloading. Recapture
+after moving the base, marker mounting or paper. Changing a capture deselects
+the surface.
+
+With a surface selected, the agent receives the four gripper coordinates in
+world-frame meters, in the order captured.
+
 ## Model API keys
 
 Choose a provider in Agent Run. Open **Settings** to save its API key in

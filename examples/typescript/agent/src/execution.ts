@@ -37,7 +37,7 @@ type BatchPlan =
   | { kind: "finish"; call: RobotToolCall }
   | {
       kind: "run";
-      progressCalls: IndexedCall<ProgressToolCall>[];
+      localCalls: IndexedCall[];
       robotCalls: IndexedCall[];
     };
 
@@ -51,11 +51,11 @@ function planToolBatch(calls: readonly RobotToolCall[]): BatchPlan {
       : { kind: "reject_finish" };
   const plan: BatchPlan = {
     kind: "run",
-    progressCalls: [],
+    localCalls: [],
     robotCalls: [],
   };
   for (const [index, call] of calls.entries()) {
-    if (isProgressToolCall(call)) plan.progressCalls.push({ index, call });
+    if (isProgressToolCall(call)) plan.localCalls.push({ index, call });
     else plan.robotCalls.push({ index, call });
   }
   return plan;
@@ -188,11 +188,11 @@ export async function runToolBatch(
     if (parsed.success) finish = parsed.data;
   } else {
     const resultsByCallIndex = new Map<number, RobotToolResult>();
-    for (const { index, call } of plan.progressCalls) {
+    for (const { index, call } of plan.localCalls) {
       resultsByCallIndex.set(
         index,
         await tracedCall(environment, call, async (span) =>
-          runProgressTool(environment, call, span),
+          runProgressTool(environment, call as ProgressToolCall, span),
         ),
       );
     }
